@@ -122,7 +122,7 @@ EXPIRATION_DATE_FORMAT = '%Y-%m-%dT%H:%M:%SZ'
 CANONICAL_REQUEST = 'CannonicalRequest'
 CANONICAL_STRING = 'CanonicalString'
 
-IPv4_REGEX = '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
+IPv4_REGEX = r'^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
 
 V2_SIGNATURE = 'v2'
 OBS_SIGNATURE = 'obs'
