@@ -36,6 +36,13 @@ if IS_PYTHON2:
     chr = unichr
 
 
+@pytest.mark.parametrize('payload', [b'', b'a', b'abcd', b'ab\x00\xc3\xa9'])
+@pytest.mark.parametrize('read_body', [ObsClient._prepare_response_data, ObsClient._get_buffer_data])
+def test_prepare_response_data(read_body, payload):
+    result = read_body(io.BytesIO(payload), 2)
+    assert result == (payload or None)
+
+
 class TestOBSClient(object):
     def get_client(self):
         client_type = "OBSClient"
