@@ -883,20 +883,7 @@ class _BasicClient(object):
 
     @staticmethod
     def _get_buffer_data(resultWrapper, chuckSize):
-        buf = None
-        appendList = []
-        while True:
-            chunk = resultWrapper.read(chuckSize)
-            if not chunk:
-                if bool(appendList):
-                    tempStr = ""
-                    if not const.IS_PYTHON2:
-                        tempStr = b""
-                    buf = tempStr.join(appendList)
-                    del appendList[:]
-                break
-            appendList.append(chunk)
-        return buf
+        return _BasicClient._prepare_response_data(resultWrapper, chuckSize)
 
     @staticmethod
     def _get_notifier(content_length, progressCallback):
@@ -962,13 +949,19 @@ class _BasicClient(object):
 
     @staticmethod
     def _prepare_response_data(result, chuckSize):
-        responseData = None
-        while True:
+        first_chunk = result.read(chuckSize)
+        if not first_chunk:
+            return None
+
+        chunk = result.read(chuckSize)
+        if not chunk:
+            return first_chunk
+
+        chunks = [first_chunk]
+        while chunk:
+            chunks.append(chunk)
             chunk = result.read(chuckSize)
-            if not chunk:
-                break
-            responseData = chunk if responseData is None else responseData + chunk
-        return responseData
+        return b''.join(chunks)
 
     def _prepare_body(self, methodName, responseData, isJson, headers):
         body = None
