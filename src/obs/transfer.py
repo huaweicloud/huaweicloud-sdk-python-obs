@@ -900,16 +900,21 @@ class downloadOperation(Operation):
         get_object_header = self._copy_get_object_header(self.header)
         get_object_header.range = util.to_string(part['offset']) + '-' + util.to_string(part['length'])
         if not self._is_abort():
-            # todo 检视 response 的作用与 part_response 的重构
-            response = None
             try:
                 resp = self.obsClient.getObject(bucketName=self.bucketName, objectKey=self.objectKey,
                                                 getObjectRequest=get_object_request,
-                                                headers=get_object_header, notifier=self.notifier,
+                                                headers=get_object_header,
                                                 extensionHeaders=self.extensionHeaders)
                 if resp.status < 300:
                     part_response = resp.body.response
-                    self._download_part_write(part_response, part)
+                    try:
+                        self._download_part_write(part_response, part)
+                    except Exception:
+                        # Never return a connection with unread bytes to the pool.
+                        part_response.connHolder = None
+                        raise
+                    finally:
+                        part_response.close()
                     self._record['downloadParts'][part['partNumber'] - 1]['isCompleted'] = True
                     if self.enableCheckPoint:
                         with self._lock:
@@ -927,9 +932,6 @@ class downloadOperation(Operation):
             except Exception as e:
                 self.obsClient.log_client.log(DEBUG, 'download part %s error, %s' % (part['partNumber'], e))
                 self.obsClient.log_client.log(ERROR, traceback.format_exc())
-            finally:
-                if response is not None:
-                    part_response.close()
 
     def _download_part_write(self, response, part):
         chunk_size = const.READ_ONCE_LENGTH
@@ -941,6 +943,8 @@ class downloadOperation(Operation):
                     if not chunk:
                         break
                     fs.write(chunk)
+                    # Closing a part must not end the shared download notifier.
+                    self.notifier.send(len(chunk))
 
 
 class Part(BaseModel):
