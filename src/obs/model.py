@@ -1524,7 +1524,17 @@ class ResponseWrapper(object):
         if name == 'read' and self.result:
             def _read(*args, **kwargs):
                 chunk = self.result.read(*args, **kwargs)
-                if not chunk:
+                amount = args[0] if args else kwargs.get('amt', kwargs.get('size'))
+                if amount == 0:
+                    return chunk
+                if chunk:
+                    newReadCount = len(chunk)
+                    if self.obs_crc64:
+                        self.crc64.update(chunk)
+                    self.notifier.send(newReadCount)
+                    self.read_count += newReadCount
+                # An unbounded read consumes the remainder even when it returns data.
+                if not chunk or amount is None:
                     if self.contentLength is not None and self.contentLength != self.read_count:
                         raise Exception(
                             'premature end of Content-Length delimiter message body (expected:' + util.to_string(
@@ -1532,13 +1542,6 @@ class ResponseWrapper(object):
                     if self.obs_crc64 and self.crc64.crc != int(self.obs_crc64):
                         raise Exception(
                             'Consistency check failed. CRC64 from the server is {0}, CRC64 by calculated is {1}'.format(self.obs_crc64, self.crc64.crc))
-                else:
-                    newReadCount = len(chunk)
-                    if self.obs_crc64:
-                        self.crc64.update(chunk)
-                    if newReadCount > 0:
-                        self.notifier.send(newReadCount)
-                    self.read_count += newReadCount
                 return chunk
 
             return _read
